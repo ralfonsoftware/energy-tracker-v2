@@ -1,0 +1,181 @@
+name: Image Publish
+
+# Self-host image pipeline: every push to main builds and tests the frontend and the backend in
+# parallel, and only when both are green builds the Docker image and pushes it to the GitHub
+# Container Registry (ghcr.io). Independent of app-deploy.yml (Azure): no Azure login, no ACR, no
+# shared concurrency group, so neither workflow can block or clobber the other.
+#
+# Two images per run, both with the same tag:
+#   ghcr.io/<owner>/<repo>          runtime stage (API + SPA)
+#   ghcr.io/<owner>/<repo>-migrate  migrate stage (EF Core migrations bundle), run once before the API by
+#                                   docker-compose.yml's `migrate` service (Story 11.21)
+# This is the only workflow allowed to build the `migrate` target, and it must stay free of Azure:
+# Azure migrates in CI (Story 10.1). SelfHostMigrationIsOneShotServiceTests guards both.
+#
+# Tag format: YYYYMMDDThhmm-<11-char short SHA> in UTC, e.g. 20261202T2047-e46a887cbc0 (same scheme
+# as app-deploy.yml).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'tests/**'
+      - 'scripts/self-host/**'
+      - '.config/**'
+      - 'EnergyTracker.sln'
+      - 'global.json'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/image-publish.yml'
+  workflow_dispatch: {}
+
+# Least privilege at the workflow level: only the publish job gets `packages: write`.
+permissions:
+  contents: read
+
+# Queue, never cancel: a canceled run could leave a half-pushed image pair (runtime without migrate).
+concurrency:
+  group: image-publish
+  cancel-in-progress: false
+
+jobs:
+  # --- Frontend: build and unit tests --------------------------------------------------------
+  frontend:
+    name: Frontend build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # node-version must match the Dockerfile's frontend build stage (node:26-alpine).
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Install frontend dependencies
+        run: npm --prefix web ci
+
+      - name: Build frontend
+        run: npm --prefix web run build
+
+      - name: Test frontend
+        run: npm --prefix web run test
+
+  # --- Backend: build and the .NET test projects ---------------------------------------------
+  backend:
+    name: Backend build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore .NET solution
+        run: dotnet restore EnergyTracker.sln
+
+      # Release, to match the configuration the Dockerfile publishes.
+      - name: Build .NET solution
+        run: dotnet build EnergyTracker.sln --no-restore --configuration Release
+
+      # The SPA shell test (AuthenticationTests) asserts GET / serves wwwroot/index.html, so the
+      # frontend must be built into src/EnergyTracker.Api/wwwroot before the .NET tests run.
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Install frontend dependencies
+        run: npm --prefix web ci
+
+      - name: Build frontend
+        run: npm --prefix web run build
+
+      # Infrastructure.Tests uses Testcontainers; ubuntu-latest ships Docker.
+      - name: Test .NET solution
+        run: dotnet test EnergyTracker.sln --no-restore --configuration Release
+
+  # --- Publish: only after both test jobs are green ------------------------------------------
+  publish:
+    name: Build and push runtime image
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Computed once and reused for both images, so runtime and migrate always share one tag.
+      # ghcr.io requires a lowercase repository path.
+      - name: Compute image names and tag
+        id: meta
+        run: |
+          IMAGE_TAG="$(date -u +%Y%m%dT%H%M)-$(git rev-parse --short=11 HEAD)"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "tag=$IMAGE_TAG"
+            echo "image=$IMAGE"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice::Publishing $IMAGE:$IMAGE_TAG and $IMAGE-migrate:$IMAGE_TAG"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # GITHUB_TOKEN with `packages: write` is enough for ghcr.io; no PAT or secret needed.
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # org.opencontainers.image.source links the package to this repository on first push, so it
+      # shows up on the repo page and inherits the repo's Actions access.
+      - name: Build and push runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=ghcr-image
+          cache-to: type=gha,scope=ghcr-image,mode=max
+
+      # Same tag as the runtime image: a self-host install runs the pair from one commit. The bundle is
+      # built per TARGETARCH, which buildx sets from `platforms`.
+      - name: Build and push migrate image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          target: migrate
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.image }}-migrate:${{ steps.meta.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=ghcr-image
+          cache-to: type=gha,scope=ghcr-image-migrate,mode=max

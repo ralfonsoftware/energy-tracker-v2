@@ -1,8 +1,14 @@
 # Local dev stack — this is also the self-host reference deployment (same file, same image; AD-13).
+#
+# Images: `api` and `migrate` use the images .github/workflows/image-publish.yml pushes to ghcr.io, at the tag
+# in ENERGY_TRACKER_VERSION (.env). Both keep their `build:` section: when the pull fails (ENERGY_TRACKER_VERSION
+# unset, which means the tag `local`, or no image for this CPU architecture) Compose builds from this checkout
+# instead, and `docker compose up --build` always builds. docs/self-hosting.md, "3. Start the stack".
 services:
   api:
     # One instance per database: do not scale this service (docs/self-hosting.md, "Run exactly one
     # instance"; AD-24).
+    image: "${ENERGY_TRACKER_IMAGE:-ghcr.io/ralfonsoftware/energy-tracker-v2}:${ENERGY_TRACKER_VERSION:-local}"
     build: .
     ports:
       - "8080:8080"
@@ -42,6 +48,8 @@ services:
   # the schema is current). `api` waits for it, so a failed migration stops the stack instead of leaving an
   # API on an empty database (Story 11.21). Azure migrates in CI and never uses this service.
   migrate:
+    # Same tag as `api`: run the migrations of the release you start, never another one.
+    image: "${ENERGY_TRACKER_IMAGE:-ghcr.io/ralfonsoftware/energy-tracker-v2}-migrate:${ENERGY_TRACKER_VERSION:-local}"
     build:
       context: .
       target: migrate
