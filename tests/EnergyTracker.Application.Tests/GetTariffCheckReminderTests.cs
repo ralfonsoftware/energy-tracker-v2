@@ -9,7 +9,12 @@ public class GetTariffCheckReminderTests
 {
     private readonly ITariffRepository _tariffRepository = Substitute.For<ITariffRepository>();
 
-    private GetTariffCheckReminder Sut() => new(_tariffRepository, TimeProvider.System);
+    private GetTariffCheckReminder Sut(TimeProvider? timeProvider = null) => new(_tariffRepository, timeProvider ?? TimeProvider.System);
+
+    // Mid-month instant for the boundary tests: AddMonths(3).AddMonths(-3) only round-trips when the
+    // day-of-month exists in the target month, so a live UtcNow on e.g. Nov 29-30 lands the gate on
+    // Nov 28 (via Feb 28) and breaks both boundary tests.
+    private static readonly DateTimeOffset FixedNow = new(2026, 11, 15, 12, 0, 0, TimeSpan.Zero);
 
     private static Tariff CurrentTariff(Guid householdId, DateTimeOffset contractStartDate, int contractPeriodMonths) => new()
     {
@@ -60,13 +65,12 @@ public class GetTariffCheckReminderTests
         // land gateOpensAtUtc at "now" the +3/-3 must NOT cancel against ContractStartDate itself:
         // ContractStartDate = now, ContractPeriodMonths = 3 -> minimum term ends in 3 months ->
         // gate opens 3 months before that -> gateOpensAtUtc == now. IsDue uses UtcNow >=
-        // gateOpensAtUtc, and the tiny (sub-millisecond) delay between capturing `now` here and the
-        // SUT's own UtcNow read means the real comparison instant is always fractionally after
-        // gateOpensAtUtc, exercising the inclusive/just-past side of the boundary deterministically.
-        var contractStartDate = DateTimeOffset.UtcNow;
+        // gateOpensAtUtc. The clock is pinned to FixedNow, so the comparison instant equals
+        // gateOpensAtUtc exactly, exercising the inclusive side of the boundary deterministically.
+        var contractStartDate = FixedNow;
         var tariff = CurrentTariff(householdId, contractStartDate, 3);
         _tariffRepository.FindCurrentForHouseholdAsync(householdId, Arg.Any<CancellationToken>()).Returns(tariff);
-        var sut = Sut();
+        var sut = Sut(new ManualTimeProvider(FixedNow));
 
         var result = await sut.ExecuteAsync(householdId, TestContext.Current.CancellationToken);
 
@@ -81,10 +85,10 @@ public class GetTariffCheckReminderTests
         var householdId = Guid.NewGuid();
         // Mirrors the boundary test above but one day on the not-yet-due side of gateOpensAtUtc,
         // to pin down the boundary from both directions.
-        var contractStartDate = DateTimeOffset.UtcNow.AddDays(1);
+        var contractStartDate = FixedNow.AddDays(1);
         var tariff = CurrentTariff(householdId, contractStartDate, 3);
         _tariffRepository.FindCurrentForHouseholdAsync(householdId, Arg.Any<CancellationToken>()).Returns(tariff);
-        var sut = Sut();
+        var sut = Sut(new ManualTimeProvider(FixedNow));
 
         var result = await sut.ExecuteAsync(householdId, TestContext.Current.CancellationToken);
 
