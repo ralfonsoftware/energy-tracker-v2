@@ -68,6 +68,12 @@ updates:
       timezone: Europe/Berlin
     cooldown:
       default-days: 3
+    # The .NET images (sdk, aspnet, runtime-deps) must move together with global.json and the
+    # projects' TargetFramework, so a lone image major bump (e.g. sdk:10.0 -> 11.0) can never build.
+    # The app stays on the .NET 10 LTS line; a major .NET upgrade is done by hand as its own change.
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-minor-patch:
         patterns: ["*"]
