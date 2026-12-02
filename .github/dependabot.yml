@@ -35,6 +35,24 @@ updates:
     open-pull-requests-limit: 10
     cooldown:
       default-days: 3
+    # These packages version in lockstep with .NET itself (11.x needs the .NET 11 Microsoft.Extensions
+    # stack, e.g. Serilog.AspNetCore 11.0.0 -> NU1109 downgrade errors on net10.0). The app stays on
+    # the .NET 10 LTS line; a major .NET upgrade is done by hand as its own change (see docker below).
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.Security.Cryptography.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "EFCore.BulkExtensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Serilog.AspNetCore"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor-patch:
         patterns: ["*"]
@@ -68,6 +86,12 @@ updates:
       timezone: Europe/Berlin
     cooldown:
       default-days: 3
+    # The .NET images (sdk, aspnet, runtime-deps) must move together with global.json and the
+    # projects' TargetFramework, so a lone image major bump (e.g. sdk:10.0 -> 11.0) can never build.
+    # The app stays on the .NET 10 LTS line; a major .NET upgrade is done by hand as its own change.
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-minor-patch:
         patterns: ["*"]
