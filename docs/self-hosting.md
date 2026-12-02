@@ -23,9 +23,13 @@ entirely inside the containers started below.
 ## 1. Clone the repository
 
 ```bash
-git clone <this-repository-url>
+git clone https://github.com/ralfonsoftware/energy-tracker-v2.git
 cd energy-tracker-v2
 ```
+
+The clone gives you `docker-compose.yml`, `.env.example` and this guide. The
+application itself comes as two prebuilt container images, downloaded in
+step 3, so nothing is compiled on your machine.
 
 ## 2. Configure your environment
 
@@ -36,6 +40,16 @@ cp .env.example .env
 ```
 
 Open `.env` in a text editor and set, at minimum:
+
+- `ENERGY_TRACKER_VERSION` — the release to run, for example
+  `20261202T2047-e46a887cbc0` (build time in UTC, then the commit). Copy
+  the whole tag. The
+  newest tag is at the top of the
+  [package page](https://github.com/ralfonsoftware/energy-tracker-v2/pkgs/container/energy-tracker-v2).
+  There is no `latest` tag, so the install changes release only when you
+  change this value. An empty value makes Compose build the images on your
+  machine, which takes several minutes
+  (see [Building from source](#building-from-source)).
 
 - `POSTGRES_PASSWORD` — a password for the bundled Postgres database. Pick
   anything reasonably strong; this database is only reachable from inside
@@ -151,11 +165,22 @@ the old keys until they are deleted.
 ## 3. Start the stack
 
 ```bash
+docker compose pull
 docker compose up -d
 ```
 
-The first run builds the container image (compiles the frontend and the
-.NET API, then packages both into one image) and starts four containers:
+`docker compose pull` downloads all images, including the two Energy Tracker
+images at the tag in `ENERGY_TRACKER_VERSION` from the GitHub Container
+Registry:
+
+- `ghcr.io/ralfonsoftware/energy-tracker-v2` — the application (API and web
+  frontend in one image).
+- `ghcr.io/ralfonsoftware/energy-tracker-v2-migrate` — the database
+  migrations (see [Database migrations](#database-migrations)).
+
+The images are public; no `docker login` is needed.
+
+`docker compose up -d` then starts four containers:
 
 - `api` — the Energy Tracker application, listening on port `8080`.
 - `postgres` — the database, used only by `api` and not exposed outside the
@@ -166,7 +191,42 @@ The first run builds the container image (compiles the frontend and the
   schema, then exits with code `0`. `api` starts only after it succeeded
   (see [Database migrations](#database-migrations)).
 
-Subsequent runs reuse the built image and start in a few seconds.
+Open `http://localhost:8080` (or your server's address) to sign in.
+
+If `docker compose pull` prints `denied` or `manifest unknown` for an
+`energy-tracker-v2` image, the tag in `.env` is most likely wrong. Fix it and
+run `docker compose pull` again. Do not start the stack before the pull
+succeeds: when the download failed, `docker compose up -d` builds the image
+from the cloned source (`Building` in its output), which takes several minutes.
+
+### Upgrading to a new release
+
+[Back up the database](#back-up-before-you-upgrade) first. Then:
+
+1. Update your checkout with `git pull`, so `docker-compose.yml` and this
+   guide match the new release.
+2. List the settings that `.env.example` has and your `.env` lacks, and add
+   them to `.env`:
+   `comm -23 <(grep -o '^[A-Z_]*=' .env.example | sort) <(grep -o '^[A-Z_]*=' .env | sort)`
+3. Set `ENERGY_TRACKER_VERSION` in `.env` to the new tag from the
+   [package page](https://github.com/ralfonsoftware/energy-tracker-v2/pkgs/container/energy-tracker-v2).
+4. Run `docker compose pull`, then `docker compose up -d`.
+
+`migrate` applies the new release's migrations before the new `api` starts.
+
+### Building from source
+
+The published images run only on `linux/amd64` (Intel and AMD CPUs). An ARM
+host, such as a Raspberry Pi or an ARM-based NAS, cannot use them, so build
+from source there:
+
+1. Leave `ENERGY_TRACKER_VERSION` empty in `.env`.
+2. Run `docker compose up -d --build`.
+3. Repeat step 2 after every `git pull`.
+
+Do not use `--build` while `ENERGY_TRACKER_VERSION` is set: the local build
+overwrites the downloaded image of that tag, so you would run your own build
+under a release's name.
 
 ## Database migrations
 
@@ -177,13 +237,15 @@ You run no migration command. `docker compose up -d` starts the one-shot
 - On a new install it creates the whole schema.
 - On every later `docker compose up -d` it applies the migrations that are
   still missing, and does nothing when the schema is current.
-- `docker compose restart api` does **not** migrate. After you pull a new
-  release, run `docker compose up -d --build`.
+- `docker compose restart api` does **not** migrate. After you change
+  `ENERGY_TRACKER_VERSION`, run `docker compose pull` and then
+  `docker compose up -d` ([Upgrading](#upgrading-to-a-new-release)).
 - `docker compose ps -a` shows `migrate` as `Exited (0)` after a good run.
 - To run it by hand: `docker compose run --rm migrate`.
 
-The migrations are compiled into the `migrate` image, so no .NET SDK is
-needed on your machine. Run exactly one app container per database
+The migrations are compiled into the `migrate` image
+(`energy-tracker-v2-migrate`, same tag as the application image), so no .NET
+SDK is needed on your machine. Run exactly one app container per database
 ([why](#run-exactly-one-instance)); the `migrate` service does not change
 that.
 
@@ -227,8 +289,11 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U energytracker -d ener
 ```
 
 The migrations' `Down()` methods are not a rollback path. To go back to an
-older release, restore the backup taken before the upgrade, then start the
-older image.
+older release, follow these steps in order:
+
+1. Restore the backup taken before the upgrade, as shown above.
+2. Set `ENERGY_TRACKER_VERSION` in `.env` back to the older tag.
+3. Run `docker compose pull`, then `docker compose up -d`.
 
 ### Invites created before an upgrade
 
@@ -407,7 +472,7 @@ docker compose down -v    # stop the stack AND delete the database volume
 ```
 
 Your data lives in a Docker-managed volume (`postgres-data`) that survives
-`docker compose down` (without `-v`) and container image rebuilds.
+`docker compose down` (without `-v`), image updates and rebuilds.
 
 Stopping or restarting the stack while an import, restore or history cleanup
 is running ends that job as failed the next time the app starts, and it has
@@ -429,9 +494,9 @@ See `docs/data-import-restore.md`, "Memory under a 1 GiB container".
 
 ## Running on modest hardware
 
-This is the same Compose file and container image used for local
-development — there is no separate "cloud edition." It's designed to run
-comfortably on low-power hardware such as a NAS or a Raspberry Pi.
+Energy Tracker is designed to run on low-power hardware such as a NAS or a
+Raspberry Pi. On an ARM board, which needs a 64-bit operating system, you
+build the images yourself ([Building from source](#building-from-source)).
 
 ## Using SQL Server instead of Postgres (optional)
 

@@ -6,13 +6,17 @@ namespace EnergyTracker.Architecture.Tests;
 // Story 11.21 (AD-13, AD-2): a self-host install reaches the current schema because docker-compose.yml runs
 // a one-shot `migrate` service (the `migrate` Dockerfile target, an EF migrations bundle) before `api`, and
 // `api` waits for it to exit 0. Azure keeps migrating in CI, so nothing outside the compose file may build
-// that target. Compose and workflow files are scanned as text with whole-line `#` comments stripped, and each
+// that target, except the self-host image publish workflow, which pushes it to ghcr.io and must not touch
+// Azure. Compose and workflow files are scanned as text with whole-line `#` comments stripped, and each
 // rule is a function over the text so it is also proven against known-bad text (non-vacuous).
 public class SelfHostMigrationIsOneShotServiceTests
 {
     private const string ComposePath = "docker-compose.yml";
     private const string EntrypointPath = "scripts/self-host/migrate-entrypoint.sh";
     private const string SelfHostingDocPath = "docs/self-hosting.md";
+
+    // The only workflow that may build the `migrate` target: it publishes the self-host image pair to ghcr.io.
+    private const string ImagePublishWorkflowPath = ".github/workflows/image-publish.yml";
 
     // The failure message of the migrate service. The script prints these lines and docs/self-hosting.md quotes
     // them, so an operator can search the guide for what the log says.
@@ -157,9 +161,43 @@ public class SelfHostMigrationIsOneShotServiceTests
 
         foreach (var file in files)
         {
+            if (Path.GetRelativePath(root, file).Replace('\\', '/') == ImagePublishWorkflowPath)
+            {
+                continue;
+            }
+
             BuildsTheMigrateTarget(File.ReadAllText(file)).ShouldBeFalse(
                 $"{Path.GetRelativePath(root, file)} must not build the Dockerfile `migrate` target: Azure migrates in CI (Story 10.1) and the Container App never migrates itself.");
         }
+    }
+
+    [Fact]
+    public void The_image_publish_workflow_builds_the_migrate_target_and_never_touches_azure()
+    {
+        var workflow = ReadRepoFile(ImagePublishWorkflowPath);
+
+        BuildsTheMigrateTarget(workflow).ShouldBeTrue(
+            $"{ImagePublishWorkflowPath} publishes the self-host migrate image; drop the exemption above if it no longer does.");
+        TouchesAzure(workflow).ShouldBeFalse(
+            $"{ImagePublishWorkflowPath} may build the `migrate` target only because it never reaches Azure: Azure migrates in CI (Story 10.1).");
+    }
+
+    [Theory]
+    [InlineData("      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0")]
+    [InlineData("        run: az acr login --name energytracker")]
+    [InlineData("          tags: energytracker.azurecr.io/energy-tracker-migrate:latest")]
+    [InlineData("          client-id: ${{ secrets.AZURE_CLIENT_ID }}")]
+    public void The_azure_rule_catches_a_workflow_that_reaches_azure(string line)
+    {
+        TouchesAzure($"jobs:\n  publish:\n    steps:\n{line}\n").ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("          registry: ghcr.io")]
+    [InlineData("        # azure/login is not used here")]
+    public void The_azure_rule_ignores_everything_else(string line)
+    {
+        TouchesAzure($"jobs:\n  publish:\n    steps:\n{line}\n").ShouldBeFalse();
     }
 
     [Theory]
@@ -367,6 +405,9 @@ public class SelfHostMigrationIsOneShotServiceTests
 
     private static bool BuildsTheMigrateTarget(string text) =>
         Regex.IsMatch(StripWholeLineComments(text), @"(^\s*target:\s*[""']?migrate[""']?\s*(#.*)?$)|(--target[ =]migrate\b)", RegexOptions.Multiline);
+
+    private static bool TouchesAzure(string text) =>
+        Regex.IsMatch(StripWholeLineComments(text), @"azure/login@|\baz\s+\w|azurecr\.io|secrets\.AZURE_", RegexOptions.Multiline);
 
     private static string StripWholeLineComments(string text) =>
         string.Join('\n', text.Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
