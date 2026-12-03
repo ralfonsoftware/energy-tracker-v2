@@ -13,7 +13,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
 
     <!-- Auth — Data Protection key persistence, same 10.0.15 line as the rest of EF Core (AD-17) -->
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
@@ -51,7 +51,7 @@
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
 
     <!-- AD-6 async job queue cloud adapter (AzureStorageQueueJobQueue) -->
-    <PackageVersion Include="Azure.Storage.Queues" Version="12.28.1" />
+    <PackageVersion Include="Azure.Storage.Queues" Version="12.28.2" />
 
     <!-- AD-9 Eve Home .xlsx parser (EveHomeXlsxParser). The real sample files store their date
          column as OOXML's ISO-8601 "t=d" cell type (dimension A1:B57184) rather than the usual
