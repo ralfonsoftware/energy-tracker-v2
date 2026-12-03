@@ -10,12 +10,12 @@
   <ItemGroup>
     <!-- EF Core — pinned to one version across every project to avoid transitive version conflicts -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
 
-    <!-- Auth — Data Protection key persistence, same 10.0.14 line as the rest of EF Core (AD-17) -->
+    <!-- Auth — Data Protection key persistence, same 10.0.15 line as the rest of EF Core (AD-17) -->
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
     <!-- The OIDC handler's Microsoft.IdentityModel.* dependencies are heavy enough that this
          handler ships as a separate NuGet package rather than in the shared framework, unlike
@@ -72,7 +72,7 @@
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <!-- 4.14.0+ bumps its own SSH.NET dependency to 2026.0.0, past 2025.1.0's two high-severity
          ScpClient advisories (GHSA-q939-rpr3-3284 path traversal, GHSA-mggc-4xg6-vcxf command
          injection) — no local override needed. -->
@@ -86,7 +86,7 @@
          Transitive pinning (above) applies it everywhere. Remove these pins once the packages that
          bring them in ask for a patched version themselves. Never suppress the advisories. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.15" />
   </ItemGroup>
 
 </Project>
