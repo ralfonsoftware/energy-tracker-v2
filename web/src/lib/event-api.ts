@@ -1,4 +1,5 @@
 import { ApiError, apiFetch, toApiError } from '@/lib/api-client'
+import type { TFunction } from 'i18next'
 
 export interface RoomDto {
   id: string
@@ -79,7 +80,7 @@ export async function fetchEventHistory(page: number, pageSize: number): Promise
 // The server's `detail` is English by contract; `errorCode` is what gets localized (AD-18). A 401 is
 // called out separately so an expired session doesn't read as a generic failure the user would retry
 // forever — matching App.tsx's own 401 handling.
-export function messageForEventError(err: unknown, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function messageForEventError(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
     if (err.status === 401) {
       return t('event.errors.sessionExpired')
