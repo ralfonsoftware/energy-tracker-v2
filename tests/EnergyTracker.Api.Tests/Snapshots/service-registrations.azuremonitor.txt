@@ -1,6 +1,7 @@
 # service descriptors, in registration order
 Singleton Microsoft.Extensions.Hosting.IHostedService -> OpenTelemetry.Extensions.Hosting.Implementation.TelemetryHostedService
 Singleton OpenTelemetry.ITelemetryHostInitializer -> OpenTelemetry.Extensions.Hosting.Implementation.TelemetryHostInitializer
+Singleton Microsoft.Extensions.Options.IOptionsChangeTokenSource`1[[OpenTelemetry.SelfDiagnostics.SelfDiagnosticsOptions, OpenTelemetry, Version=1.0.0.0, Culture=neutral, PublicKeyToken=7bd6737fe5b67e3c]] -> OpenTelemetry.Internal.SelfDiagnosticsOptionsChangeTokenSource
 Singleton OpenTelemetry.Metrics.IConfigureMeterProviderBuilder -> instance OpenTelemetry.Metrics.OpenTelemetryDependencyInjectionMetricsServiceCollectionExtensions+ConfigureMeterProviderBuilderCallbackWrapper
 Singleton OpenTelemetry.Metrics.IConfigureMeterProviderBuilder -> instance OpenTelemetry.Metrics.OpenTelemetryDependencyInjectionMetricsServiceCollectionExtensions+ConfigureMeterProviderBuilderCallbackWrapper
 Singleton OpenTelemetry.Trace.IConfigureTracerProviderBuilder -> instance OpenTelemetry.Trace.OpenTelemetryDependencyInjectionTracingServiceCollectionExtensions+ConfigureTracerProviderBuilderCallbackWrapper
@@ -35,6 +36,7 @@ Singleton OpenTelemetry.Metrics.IConfigureMeterProviderBuilder -> instance OpenT
 Singleton OpenTelemetry.Metrics.IConfigureMeterProviderBuilder -> instance OpenTelemetry.Metrics.OpenTelemetryDependencyInjectionMetricsServiceCollectionExtensions+ConfigureMeterProviderBuilderCallbackWrapper
 Singleton Microsoft.Extensions.Hosting.IHostedService -> factory
 Singleton Azure.Monitor.OpenTelemetry.Exporter.UseAzureMonitorExporterRegistration -> instance Azure.Monitor.OpenTelemetry.Exporter.UseAzureMonitorExporterRegistration
+Singleton Microsoft.Extensions.Options.IConfigureOptions`1[[OpenTelemetry.Logs.OpenTelemetryLoggerOptions, OpenTelemetry, Version=1.0.0.0, Culture=neutral, PublicKeyToken=7bd6737fe5b67e3c]] -> OpenTelemetry.Logs.OpenTelemetryLoggerOptionsConfigureOptions
 Singleton OpenTelemetry.Logs.OpenTelemetryLoggerFilterOptions -> OpenTelemetry.Logs.OpenTelemetryLoggerFilterOptions
 Singleton OpenTelemetry.Logs.LoggerProviderBuilderSdk -> OpenTelemetry.Logs.LoggerProviderBuilderSdk
 Singleton OpenTelemetry.Logs.LoggerProvider -> factory
