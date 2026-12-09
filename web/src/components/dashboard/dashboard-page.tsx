@@ -148,7 +148,10 @@ export function DashboardPage({
           (Story 8.1), and the dialog is an overlay with its own sizing. */}
       <div id="main-content" tabIndex={-1} data-slot="dashboard-content" className="outline-none flex flex-col gap-4 wide:mx-auto wide:w-full wide:max-w-[900px]">
         <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold">{t('app.title')}</h1>
+          <h1 className="flex items-center gap-2 text-lg font-bold">
+            <img src="/appIcon.svg" alt="" aria-hidden="true" className="size-7 shrink-0" />
+            {t('app.title')}
+          </h1>
           <div className="flex items-center gap-2">
             <LogEventSheet
               trigger={
