@@ -117,7 +117,10 @@ export function NavChrome({
       >
         {t('app.skipToContent')}
       </a>
-      <span className="text-sm font-bold">{t('app.title')}</span>
+      <span className="flex items-center gap-1.5 text-sm font-bold">
+        <img src="/appIcon.svg" alt="" aria-hidden="true" className="size-5 shrink-0" />
+        {t('app.title')}
+      </span>
 
       <div className="flex items-center gap-1">
         <button
