@@ -64,9 +64,9 @@
          match-key path). Explicit .Core+.SqlServer+.PostgreSql references only — never the
          umbrella EFCore.BulkExtensions package, which unconditionally pulls in the Oracle and
          SQLite adapters this project doesn't need. -->
-    <PackageVersion Include="EFCore.BulkExtensions.Core" Version="10.0.1" />
-    <PackageVersion Include="EFCore.BulkExtensions.SqlServer" Version="10.0.1" />
-    <PackageVersion Include="EFCore.BulkExtensions.PostgreSql" Version="10.0.1" />
+    <PackageVersion Include="EFCore.BulkExtensions.Core" Version="10.0.2" />
+    <PackageVersion Include="EFCore.BulkExtensions.SqlServer" Version="10.0.2" />
+    <PackageVersion Include="EFCore.BulkExtensions.PostgreSql" Version="10.0.2" />
 
     <!-- Testing -->
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
@@ -76,8 +76,8 @@
     <!-- 4.14.0+ bumps its own SSH.NET dependency to 2026.0.0, past 2025.1.0's two high-severity
          ScpClient advisories (GHSA-q939-rpr3-3284 path traversal, GHSA-mggc-4xg6-vcxf command
          injection) — no local override needed. -->
-    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
-    <PackageVersion Include="Testcontainers.MsSql" Version="4.16.0" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
 
     <!-- NuGet Audit gate (Directory.Build.props): these two arrive only transitively and the versions
          they came with are flagged (System.Security.Cryptography.Pkcs 9.0.11 via Microsoft.Data.SqlClient
