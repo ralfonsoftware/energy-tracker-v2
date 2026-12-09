@@ -51,6 +51,12 @@ RUN case "$TARGETARCH" in \
 # --- Stage 4: migrate (run once by docker-compose.yml, not part of the default image) ---
 # Non-root like the runtime stage; the bundle reads ConnectionStrings__Default from the environment.
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+# Apply pending Ubuntu security updates on top of the Microsoft base image. MCR rebuilds lag behind
+# Ubuntu's fixes by days (e.g. glibc CVE-2026-136270, fixed in 2.39-0ubuntu8.13 before aspnet:10.0 was
+# rebuilt), and container-scan.yml fails on any fixed HIGH/CRITICAL finding. Runs as root, before USER.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=migrate-build /app/efbundle ./efbundle
 COPY scripts/self-host/migrate-entrypoint.sh ./migrate-entrypoint.sh
@@ -59,6 +65,12 @@ ENTRYPOINT ["/app/migrate-entrypoint.sh"]
 
 # --- Stage 5: runtime (last, so a plain `docker build .` still produces the API image) ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Apply pending Ubuntu security updates on top of the Microsoft base image. MCR rebuilds lag behind
+# Ubuntu's fixes by days (e.g. glibc CVE-2026-136270, fixed in 2.39-0ubuntu8.13 before aspnet:10.0 was
+# rebuilt), and container-scan.yml fails on any fixed HIGH/CRITICAL finding. Runs as root, before USER.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend-build /app/publish .
 # Not root (audit S5). The aspnet image ships the `app` user as APP_UID (1654); a numeric id also lets an
