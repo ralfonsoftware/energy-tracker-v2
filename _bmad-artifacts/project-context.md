@@ -15,11 +15,11 @@ _File hold critical rules, patterns AI agents must follow when implement code in
 
 ## Technology Stack & Versions
 
-**Backend:** .NET 11 (STS), ASP.NET Core 11 Minimal APIs, EF Core 11.
+**Backend:** .NET 11 (Standard Term Support), ASP.NET Core 11 Minimal APIs, EF Core 11.
 **Frontend:** React 19.2, Vite 8.2, TypeScript ~6.0, Tailwind CSS v4, shadcn/ui + Radix.
 
 **Key dependencies:**
-- Persistence: Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0 (Postgres 17 self-host) / Microsoft.EntityFrameworkCore.SqlServer 11.0.1 (Azure SQL Basic DTU) — dual-provider, config-selected. SqlClient 7 has no Entra ID providers: `Microsoft.Data.SqlClient.Extensions.Azure` (referenced by SqlServer migrations project, flows to Api) supplies them, keep on same version as `Microsoft.Data.SqlClient`; `SqlServerEntraAuthenticationTests` guards it.
+- Persistence: Npgsql.EntityFrameworkCore.PostgreSQL 11.0.0 (Postgres 17 self-host) / Microsoft.EntityFrameworkCore.SqlServer 11.0.1 (Azure SQL Basic DTU) — dual-provider, config-selected. Azure SQL login uses Entra ID (`Authentication=Active Directory ...`), which needs separate package `Microsoft.Data.SqlClient.Extensions.Azure` (referenced by SqlServer migrations project, flows to Api): without it app and CI migration step cannot connect. Set it in `Directory.Packages.props` to the `Microsoft.Data.SqlClient` version that EF Core SqlServer package depends on (7.1.2). `SqlServerEntraAuthenticationTests` fails when package is missing.
 - Auth: Microsoft.AspNetCore.Authentication.OpenIdConnect 11.0.1 + cookie auth, Microsoft.AspNetCore.DataProtection.EntityFrameworkCore 11.0.1, Azure.Extensions.AspNetCore.DataProtection.Keys 1.6.4 + Azure.Identity 1.21.0 (both pinned explicitly in `Directory.Packages.props`, referenced by Api project; Key Vault protector for Data Protection key ring, AD-17; `Azure.Identity` also arrives transitively via `Microsoft.Data.SqlClient.Extensions.Azure`).
 - Observability: Serilog.AspNetCore 11.0.1, OpenTelemetry.* 1.19.x (`OpenTelemetry.Instrumentation.EntityFrameworkCore` pinned to `1.19.1-beta.1` deliberately — no stable release upstream).
 - .NET testing: xunit.v3.mtp-v2 3.2.2, Shouldly 4.3.0, NSubstitute 6.2.0, Testcontainers.PostgreSql/MsSql 4.15.0, Microsoft.AspNetCore.Mvc.Testing 11.0.1.
@@ -29,7 +29,7 @@ _File hold critical rules, patterns AI agents must follow when implement code in
 **Version constraints:**
 - SDK pinned via `global.json` to `11.0.100`, `rollForward: latestFeature`.
 - All NuGet versions centrally managed in `Directory.Packages.props` (`ManagePackageVersionsCentrally=true`) — never add `Version=` to `<PackageReference>` in `.csproj`; bump version in `Directory.Packages.props` instead.
-- EF Core packages (EFCore, EFCore.Design, EFCore.Relational, EFCore.SqlServer) pinned to identical `11.0.1` line to avoid transitive version conflicts — bump together, never individually (`dotnet-ef` tool in `.config/dotnet-tools.json`, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`, `OpenIdConnect`, `Mvc.Testing` ride same patch). OpenTelemetry packages move together on one 1.x line too.
+- EF Core packages (EFCore, EFCore.Design, EFCore.Relational, EFCore.SqlServer) pinned to identical `11.0.1` line to avoid transitive version conflicts — bump together, never individually. Same bump must include `dotnet-ef` tool in `.config/dotnet-tools.json`, `Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`, `OpenIdConnect` and `Mvc.Testing`. Npgsql provider has own release numbers; only its major must match. OpenTelemetry packages move together on one 1.x line too.
 - `xunit.v3.mtp-v2` runs on Microsoft.Testing.Platform (`global.json` `test.runner`), not classic VSTest runner — test invocation differs from xUnit v2 projects.
 
 ## Critical Implementation Rules
