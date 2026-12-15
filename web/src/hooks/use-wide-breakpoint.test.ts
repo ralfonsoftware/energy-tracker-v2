@@ -30,7 +30,7 @@ describe('useWideBreakpoint', () => {
     vi.unstubAllGlobals()
   })
 
-  it('returns false when matchMedia is unavailable (jsdom)', () => {
+  it('returns false when matchMedia is unavailable', () => {
     vi.stubGlobal('matchMedia', undefined)
     const { result } = renderHook(() => useWideBreakpoint())
     expect(result.current).toBe(false)
