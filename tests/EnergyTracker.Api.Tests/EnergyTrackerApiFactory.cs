@@ -29,8 +29,10 @@ public class EnergyTrackerApiFactory : WebApplicationFactory<Program>, IAsyncLif
 
     public override async ValueTask DisposeAsync()
     {
-        await _container.DisposeAsync();
+        // Host first: a job still running when its database disappears faults its BackgroundService, and since .NET 11 the
+        // host rethrows that from StopAsync.
         await base.DisposeAsync();
+        await _container.DisposeAsync();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

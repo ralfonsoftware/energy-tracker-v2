@@ -9,27 +9,27 @@
 
   <ItemGroup>
     <!-- EF Core — pinned to one version across every project to avoid transitive version conflicts -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
+    <!-- Microsoft.Data.SqlClient 7 (EF Core 11) no longer ships the Entra ID authentication providers. Azure SQL is
+         reached with `Authentication=Active Directory ...` by the app and by `dotnet ef` in CI, so without this
+         package both fail at the first connection. Keep it on the SqlClient version EF Core asks for. -->
+    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
 
-    <!-- Auth — Data Protection key persistence, same 10.0.x line as the rest of EF Core (AD-17) -->
-    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
+    <!-- Auth — Data Protection key persistence, same 11.0.x line as the rest of EF Core (AD-17) -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
     <!-- The OIDC handler's Microsoft.IdentityModel.* dependencies are heavy enough that this
          handler ships as a separate NuGet package rather than in the shared framework, unlike
          the cookie handler (which does ship in Microsoft.AspNetCore.App) — verified against
          NuGet at implementation time, not assumed. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.1" />
 
     <!-- Logging -->
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
-    <!-- Dependency-free logging abstraction — lets EnergyTracker.Application log a
-         swallow-and-continue failure (CompleteSmartPlugImportProcessing) without pulling in
-         ASP.NET Core or any concrete logging provider. -->
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
 
     <!-- OTel (AD-19 extension) -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
@@ -44,9 +44,9 @@
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
 
     <!-- AD-17 (amendment 2026-10-10, audit S2): wraps the Data Protection key ring with a Key Vault
-         key. Azure.Identity is also a transitive dependency of Microsoft.Data.SqlClient; it is pinned
+         key. Azure.Identity is also a transitive dependency of Microsoft.Data.SqlClient.Extensions.Azure; it is pinned
          explicitly here and referenced by the Api project so its version is a decision, not whatever
-         SqlClient happens to ask for. -->
+         that package happens to ask for. -->
     <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
 
@@ -64,32 +64,26 @@
          match-key path). Explicit .Core+.SqlServer+.PostgreSql references only — never the
          umbrella EFCore.BulkExtensions package, which unconditionally pulls in the Oracle and
          SQLite adapters this project doesn't need. -->
-    <PackageVersion Include="EFCore.BulkExtensions.Core" Version="10.0.2" />
-    <PackageVersion Include="EFCore.BulkExtensions.SqlServer" Version="10.0.2" />
-    <PackageVersion Include="EFCore.BulkExtensions.PostgreSql" Version="10.0.2" />
+    <PackageVersion Include="EFCore.BulkExtensions.Core" Version="11.0.0" />
+    <PackageVersion Include="EFCore.BulkExtensions.SqlServer" Version="11.0.0" />
+    <PackageVersion Include="EFCore.BulkExtensions.PostgreSql" Version="11.0.0" />
 
     <!-- Testing -->
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <!-- 4.14.0+ bumps its own SSH.NET dependency to 2026.0.0, past 2025.1.0's two high-severity
          ScpClient advisories (GHSA-q939-rpr3-3284 path traversal, GHSA-mggc-4xg6-vcxf command
          injection) — no local override needed. -->
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
 
-    <!-- NuGet Audit gate (Directory.Build.props): these arrive only transitively and the versions
-         they came with are flagged (System.Security.Cryptography.Pkcs 9.0.11 via Microsoft.Data.SqlClient
-         6.1.6, Pkcs/Xml 10.0.12 via the ASP.NET Core packages): GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx,
-         GHSA-7hqp-7c5m-4vq6, GHSA-c399-9853-6jmj, GHSA-r955-8q5j-3h83. 10.0.13 is the first patched release; pins track the 10.0.x line of the ASP.NET Core packages.
-         Microsoft.Bcl.Cryptography 10.0.2 arrives via Microsoft.IdentityModel.Tokens 8.19.2: GHSA-jhxf-6qff-p2jg,
-         first patched in 10.0.16.
-         Transitive pinning (above) applies it everywhere. Remove these pins once the packages that
-         bring them in ask for a patched version themselves. Never suppress the advisories. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
-    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.16" />
+    <!-- NuGet Audit gate (Directory.Build.props): Microsoft.Bcl.Cryptography 10.0.2 arrives only transitively, via
+         Microsoft.IdentityModel.Tokens 8.19.2, and is flagged: GHSA-jhxf-6qff-p2jg, first patched in 10.0.16.
+         Transitive pinning (above) applies the pin everywhere; it tracks the 11.0.x line of the ASP.NET Core packages.
+         Remove it once the package that brings it in asks for a patched version itself. Never suppress the advisory. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
