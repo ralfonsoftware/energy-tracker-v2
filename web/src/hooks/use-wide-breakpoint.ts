@@ -17,7 +17,7 @@ function subscribe(onChange: () => void) {
 }
 
 function getSnapshot() {
-  // jsdom has no matchMedia; false keeps the narrow (table) layout in unit tests.
+  // Unit tests run without matchMedia (src/test/setup.ts); false keeps the narrow (table) layout.
   return hasMatchMedia() ? window.matchMedia(WIDE_QUERY).matches : false
 }
 
