@@ -10,7 +10,7 @@ COPY web/ ./web/
 RUN npm --prefix web run build
 
 # --- Stage 2: build and publish the .NET solution ---
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend-build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS backend-build
 # No outbound phone-home (NFR12): disable the dotnet CLI's own first-run telemetry ping during build.
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 ENV DOTNET_NOLOGO=1
@@ -50,7 +50,7 @@ RUN case "$TARGETARCH" in \
 
 # --- Stage 4: migrate (run once by docker-compose.yml, not part of the default image) ---
 # Non-root like the runtime stage; the bundle reads ConnectionStrings__Default from the environment.
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0 AS migrate
 # Apply pending Ubuntu security updates on top of the Microsoft base image. MCR rebuilds lag behind
 # Ubuntu's fixes by days (e.g. glibc CVE-2026-136270, fixed in 2.39-0ubuntu8.13 before aspnet:10.0 was
 # rebuilt), and container-scan.yml fails on any fixed HIGH/CRITICAL finding. Runs as root, before USER.
@@ -64,7 +64,7 @@ USER $APP_UID
 ENTRYPOINT ["/app/migrate-entrypoint.sh"]
 
 # --- Stage 5: runtime (last, so a plain `docker build .` still produces the API image) ---
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 # Apply pending Ubuntu security updates on top of the Microsoft base image. MCR rebuilds lag behind
 # Ubuntu's fixes by days (e.g. glibc CVE-2026-136270, fixed in 2.39-0ubuntu8.13 before aspnet:10.0 was
 # rebuilt), and container-scan.yml fails on any fixed HIGH/CRITICAL finding. Runs as root, before USER.

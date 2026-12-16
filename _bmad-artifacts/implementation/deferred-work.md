@@ -738,7 +738,7 @@ Conventions: append new sections at the end, chronological (see `project-context
 
 ## Deferred from: code review of 11-23-failed-startup-must-exit (2026-11-01)
 
-- [open] A faulted `BackgroundService` stops the host through the default `BackgroundServiceExceptionBehavior.StopHost`, `app.Run()` returns normally and the process exits `0`, so restart policies treat it as a clean stop (verified on net10 with a minimal repro). Today `InstanceHeartbeatService` and both job processors catch their own exceptions by design (AD-6, audit C7). A future hosted service that lets an exception escape would exit `0`. Option: set `Environment.ExitCode = 1` from a hosted-service fault hook, or a guard test. [src/EnergyTracker.Infrastructure/Adapters/]
+- [resolved: .NET 11 upgrade, PR #215] A faulted `BackgroundService` stops the host through the default `BackgroundServiceExceptionBehavior.StopHost`, `app.Run()` returns normally and the process exits `0`, so restart policies treat it as a clean stop (verified on net10 with a minimal repro). Today `InstanceHeartbeatService` and both job processors catch their own exceptions by design (AD-6, audit C7). A future hosted service that lets an exception escape would exit `0`. Option: set `Environment.ExitCode = 1` from a hosted-service fault hook, or a guard test. [src/EnergyTracker.Infrastructure/Adapters/] Resolution: on .NET 11 `app.Run()` rethrows the exception and the process exits `1` (ADR 0009).
 
 ## Deferred from: code review of 11-25-restore-memory-and-gc-mode (2026-11-05)
 

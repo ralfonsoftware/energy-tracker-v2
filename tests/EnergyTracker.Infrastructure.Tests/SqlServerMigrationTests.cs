@@ -32,7 +32,7 @@ public class SqlServerMigrationTests : IAsyncLifetime
     // that checkpoint's schema actually has. The Household row this job's HouseholdId FK
     // references must already be committed (not merely tracked) before this runs.
     private static async Task InsertBackgroundJobPreStory36Async(EnergyTrackerDbContext dbContext, BackgroundJob job, CancellationToken cancellationToken) =>
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [BackgroundJobs] ([Id], [HouseholdId], [JobType], [Status], [CreatedAtUtc], [CompletedAtUtc])
             VALUES ({job.Id}, {job.HouseholdId}, {job.JobType}, {(int)job.Status}, {job.CreatedAtUtc}, {job.CompletedAtUtc})
             """, cancellationToken);
@@ -44,7 +44,7 @@ public class SqlServerMigrationTests : IAsyncLifetime
     // column here has a DB-level default (or is nullable), so this raw INSERT only needs to supply
     // the four that don't.
     private static async Task InsertHouseholdPreStory54Async(EnergyTrackerDbContext dbContext, Guid id, string locale, string currency, DateTimeOffset createdAtUtc, CancellationToken cancellationToken) =>
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [Households] ([Id], [Locale], [Currency], [CreatedAtUtc])
             VALUES ({id}, {locale}, {currency}, {createdAtUtc})
             """, cancellationToken);
@@ -669,10 +669,10 @@ public class SqlServerMigrationTests : IAsyncLifetime
         var migrations = dbContext.Database.GetMigrations().ToList();
         var tokenHash = migrations.Single(m => m.EndsWith(TokenHashMigrationSuffix, StringComparison.Ordinal));
         await migrator.MigrateAsync(migrations[migrations.IndexOf(tokenHash) - 1], TestContext.Current.CancellationToken);
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [Households] ([Id], [Locale], [Currency], [CreatedAtUtc]) VALUES ({householdId}, 'en-US', 'USD', {DateTimeOffset.UtcNow})
             """, TestContext.Current.CancellationToken);
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [HouseholdInvites] ([Id], [HouseholdId], [Token], [CreatedAtUtc], [ExpiresAtUtc], [Version])
             VALUES ({legacyId}, {householdId}, 'legacytoken000000000000000001', {DateTimeOffset.UtcNow}, {DateTimeOffset.UtcNow.AddDays(1)}, 0)
             """, TestContext.Current.CancellationToken);
@@ -693,7 +693,7 @@ public class SqlServerMigrationTests : IAsyncLifetime
 
         // The legacy Token column stays unique for its own rows; the filtered index ignores NULL tokens.
         var duplicateId = Guid.NewGuid();
-        var duplicate = await Should.ThrowAsync<DbException>(() => dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        var duplicate = await Should.ThrowAsync<DbException>(() => dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [HouseholdInvites] ([Id], [HouseholdId], [Token], [CreatedAtUtc], [ExpiresAtUtc], [Version])
             VALUES ({duplicateId}, {householdId}, 'legacytoken000000000000000001', {DateTimeOffset.UtcNow}, {DateTimeOffset.UtcNow.AddDays(7)}, 0)
             """, TestContext.Current.CancellationToken));
@@ -715,10 +715,10 @@ public class SqlServerMigrationTests : IAsyncLifetime
         var drop = migrations.Single(m => m.EndsWith(DropTokenColumnMigrationSuffix, StringComparison.Ordinal));
         migrations.IndexOf(drop).ShouldBeGreaterThan(0);
         await migrator.MigrateAsync(migrations[migrations.IndexOf(drop) - 1], TestContext.Current.CancellationToken);
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [Households] ([Id], [Locale], [Currency], [CreatedAtUtc]) VALUES ({householdId}, 'en-US', 'USD', {DateTimeOffset.UtcNow})
             """, TestContext.Current.CancellationToken);
-        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+        await dbContext.Database.ExecuteSqlAsync($"""
             INSERT INTO [HouseholdInvites] ([Id], [HouseholdId], [Token], [CreatedAtUtc], [ExpiresAtUtc], [Version])
             VALUES ({legacyId}, {householdId}, 'legacytoken000000000000000001', {DateTimeOffset.UtcNow.AddDays(-9)}, {DateTimeOffset.UtcNow.AddDays(-2)}, 0)
             """, TestContext.Current.CancellationToken);

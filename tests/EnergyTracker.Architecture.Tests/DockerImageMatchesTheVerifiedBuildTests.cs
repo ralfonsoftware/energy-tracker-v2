@@ -17,7 +17,7 @@ public class DockerImageMatchesTheVerifiedBuildTests
     private const string KnownGood = """
         FROM node:26-alpine AS frontend-build
         RUN npm run build
-        FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend-build
+        FROM mcr.microsoft.com/dotnet/sdk:11.0 AS backend-build
         COPY global.json Directory.Build.props Directory.Packages.props ./
         COPY src/ ./src/
         RUN dotnet restore src/Api/Api.csproj
@@ -25,12 +25,12 @@ public class DockerImageMatchesTheVerifiedBuildTests
         COPY .config ./.config
         RUN dotnet tool restore
         RUN RID=linux-x64 && dotnet ef migrations bundle --self-contained -r "$RID" -o /app/efbundle
-        FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+        FROM mcr.microsoft.com/dotnet/runtime-deps:11.0 AS migrate
         COPY --from=migrate-build /app/efbundle /app/efbundle
         COPY scripts/self-host/migrate-entrypoint.sh /app/migrate-entrypoint.sh
         USER $APP_UID
         ENTRYPOINT ["/app/migrate-entrypoint.sh"]
-        FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+        FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
         COPY --from=backend-build /app/publish .
         USER $APP_UID
         ENTRYPOINT ["dotnet", "Api.dll"]
@@ -216,7 +216,7 @@ public class DockerImageMatchesTheVerifiedBuildTests
     [Fact]
     public void The_rules_reject_a_migrate_build_that_does_not_start_from_the_verified_build_stage()
     {
-        var mutated = KnownGood.Replace("FROM backend-build AS migrate-build", "FROM mcr.microsoft.com/dotnet/sdk:10.0 AS migrate-build", StringComparison.Ordinal);
+        var mutated = KnownGood.Replace("FROM backend-build AS migrate-build", "FROM mcr.microsoft.com/dotnet/sdk:11.0 AS migrate-build", StringComparison.Ordinal);
 
         Violations(mutated).ShouldContain(v => v.Contains("migrate-build", StringComparison.Ordinal));
     }
