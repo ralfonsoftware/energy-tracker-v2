@@ -16,7 +16,7 @@
     <!-- Microsoft.Data.SqlClient 7 (EF Core 11) no longer ships the Entra ID authentication providers. Azure SQL is
          reached with `Authentication=Active Directory ...` by the app and by `dotnet ef` in CI, so without this
          package both fail at the first connection. Keep it on the SqlClient version EF Core asks for. -->
-    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
 
     <!-- Auth — Data Protection key persistence, same 11.0.x line as the rest of EF Core (AD-17) -->
