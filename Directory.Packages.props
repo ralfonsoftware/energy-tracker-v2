@@ -13,10 +13,13 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
-    <!-- Microsoft.Data.SqlClient 7 (EF Core 11) no longer ships the Entra ID authentication providers. Azure SQL is
-         reached with `Authentication=Active Directory ...` by the app and by `dotnet ef` in CI, so without this
-         package both fail at the first connection. Keep it on the SqlClient version EF Core asks for. -->
-    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="7.1.2" />
+    <!-- Microsoft.Data.SqlClient 7 and later no longer ship the Entra ID authentication providers. Azure SQL is
+         reached with `Authentication=Active Directory ...` by the app and by `dotnet ef` in CI, so without
+         Extensions.Azure both fail at the first connection. The driver and its extension must have the same version:
+         EF Core 11 only asks for SqlClient 7.1.1 or later, so the driver is pinned here (transitive pinning, above).
+         Change both together. -->
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageVersion Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
 
     <!-- Auth — Data Protection key persistence, same 11.0.x line as the rest of EF Core (AD-17) -->
@@ -44,9 +47,9 @@
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.6.0" />
 
     <!-- AD-17 (amendment 2026-10-10, audit S2): wraps the Data Protection key ring with a Key Vault
-         key. Azure.Identity is also a transitive dependency of Microsoft.Data.SqlClient.Extensions.Azure; it is pinned
-         explicitly here and referenced by the Api project so its version is a decision, not whatever
-         that package happens to ask for. -->
+         key. Azure.Identity is pinned explicitly here and referenced by the Api project so its version is a
+         decision. Microsoft.Data.SqlClient.Extensions.Azure 8 takes its credentials from Azure.Core and needs
+         Azure.Identity 1.21.0 or later next to it (older versions define the same types twice). -->
     <PackageVersion Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.5" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
 
